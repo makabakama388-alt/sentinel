@@ -16,7 +16,7 @@
 package com.alibaba.csp.sentinel.cluster.server.codec.data;
 
 import com.alibaba.csp.sentinel.cluster.codec.EntityDecoder;
-
+import com.alibaba.csp.sentinel.log.RecordLog;
 import io.netty.buffer.ByteBuf;
 
 /**
@@ -27,13 +27,16 @@ public class PingRequestDataDecoder implements EntityDecoder<ByteBuf, String> {
 
     @Override
     public String decode(ByteBuf source) {
-        if (source.readableBytes() >= 4) {
-            int length = source.readInt();
-            if (length > 0 && source.readableBytes() > 0) {
-                byte[] bytes = new byte[length];
-                source.readBytes(bytes);
-                return new String(bytes);
+        int readableBytes = source.readableBytes();
+        if (readableBytes >= 4) {
+            int packetLen = source.readInt();
+            if (readableBytes != packetLen) { // 畸形报文，可能是端口扫描
+                RecordLog.warn("[NettyTransportServer] Abnormal packet detected: expected length = {}, actual readableBytes = {}", packetLen, readableBytes);
+                return null;
             }
+            byte[] bytes = new byte[packetLen];
+            source.readBytes(bytes);
+            return new String(bytes);
         }
         return null;
     }
