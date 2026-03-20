@@ -15,14 +15,14 @@
  */
 package com.alibaba.csp.sentinel.cluster.server.codec.data;
 
-import java.util.ArrayList;
-import java.util.List;
-
 import com.alibaba.csp.sentinel.cluster.ClusterConstants;
 import com.alibaba.csp.sentinel.cluster.codec.EntityDecoder;
 import com.alibaba.csp.sentinel.cluster.request.data.ParamFlowRequestData;
-
+import com.alibaba.csp.sentinel.cluster.server.ServerConstants;
 import io.netty.buffer.ByteBuf;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * @author jialiang.linjl
@@ -35,12 +35,12 @@ public class ParamFlowRequestDataDecoder implements EntityDecoder<ByteBuf, Param
     public ParamFlowRequestData decode(ByteBuf source) {
         if (source.readableBytes() >= 16) {
             ParamFlowRequestData requestData = new ParamFlowRequestData()
-                .setFlowId(source.readLong())
-                .setCount(source.readInt());
+                    .setFlowId(source.readLong())
+                    .setCount(source.readInt());
 
             int amount = source.readInt();
             if (amount > 0) {
-                List<Object> params = new ArrayList<>(amount);
+                List<Object> params = new ArrayList<>(16);
                 for (int i = 0; i < amount; i++) {
                     decodeParam(source, params);
                 }
@@ -61,6 +61,9 @@ public class ParamFlowRequestDataDecoder implements EntityDecoder<ByteBuf, Param
                 return true;
             case ClusterConstants.PARAM_TYPE_STRING:
                 int length = source.readInt();
+                if (length > ServerConstants.NETTY_MAX_FRAME_LENGTH) {
+                    throw new IllegalStateException("[ParamFlowRequestDataDecoder] String param length (" + length + ") exceeds max frame length (" + ServerConstants.NETTY_MAX_FRAME_LENGTH + ")");
+                }
                 byte[] bytes = new byte[length];
                 source.readBytes(bytes);
                 // TODO: take care of charset?
